@@ -5,7 +5,7 @@ from unittest.mock import MagicMock, AsyncMock, patch
 import assembla_mcp.state as state_module
 from assembla_mcp.tools.tickets import (
     list_tickets, get_ticket, create_ticket, update_ticket, delete_ticket,
-    add_ticket_comment, list_ticket_comments,
+    add_ticket_comment, list_ticket_comments, update_ticket_comment,
 )
 
 
@@ -183,4 +183,31 @@ def test_list_ticket_comments_no_active_space():
 def test_list_ticket_comments_error_propagated(mock_client):
     mock_client.get.return_value = {"error": "Not found (404)"}
     result = list_ticket_comments(999)
+    assert "Not found" in result
+
+def test_update_ticket_comment(mock_client):
+    mock_client.put.return_value = {"success": True}
+    result = update_ticket_comment(42, "c1", "Edited text")
+    assert result == "Comment c1 on ticket #42 updated successfully."
+    mock_client.put.assert_called_once_with(
+        "/spaces/space-123/tickets/42/ticket_comments/c1",
+        {"ticket_comment": {"comment": "Edited text"}},
+    )
+
+
+def test_update_ticket_comment_returns_json_body(mock_client):
+    mock_client.put.return_value = {"id": "c1", "comment": "Edited text"}
+    result = update_ticket_comment(42, "c1", "Edited text")
+    assert json.loads(result)["comment"] == "Edited text"
+
+
+def test_update_ticket_comment_no_active_space():
+    state_module.state.active_space_id = None
+    result = update_ticket_comment(1, "c1", "Hi")
+    assert "No active space" in result
+
+
+def test_update_ticket_comment_error_propagated(mock_client):
+    mock_client.put.return_value = {"error": "Not found (404): no body"}
+    result = update_ticket_comment(1, "missing", "Hi")
     assert "Not found" in result
